@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="unalloyed.vcxproj" Id="ad6ba17d-1105-4b64-b752-e639c3074cae" />
+</Solution>

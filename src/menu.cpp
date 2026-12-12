@@ -40,41 +40,7 @@ void Menu::MainMenu()
     ImGui::Separator();
     ImGui::Spacing();
 
-    static int BytesPerLine{ 4 };
-    static int BytesSpacing{ 2 };
-    static unsigned int MemScanReadSize{ 0x1000 };
-    static unsigned int MemScanStarAddress{ 0x0 };
-    ImGui::InputInt("##MEMSCAN_START", (int*)&MemScanStarAddress, 0, 0, ImGuiInputTextFlags_CharsHexadecimal);
-    ImGui::SameLine();
-    ImGui::InputInt("##MEMSCAN_SIZE", (int*)&MemScanReadSize, 0, 0, ImGuiInputTextFlags_CharsHexadecimal);
-    ImGui::BeginChild("MemoryScanner", ImVec2(ImGui::GetContentRegionAvail()), ImGuiChildFlags_Borders);
-    {
-        int pad{ 0 };
-        for (int i = 0; i < MemScanReadSize; i += BytesPerLine)
-        {
-            static unsigned long long base = reinterpret_cast<unsigned long long>(GetModuleHandle(0));
-            if (!base)
-            {
-                ImGui::Text("Failed to get module base address.");
-                break;
-            }
-        
-            ImGui::Text("%p: ", base + i);
-            ImGui::SameLine();
-            for (int j = 0; j < BytesPerLine; j++)
-            {
-                unsigned long long addr = (base + i + j);
-                if (addr > 0)
-                    ImGui::Text("0x%02X ", *(unsigned __int8*)addr);
-                else
-                    ImGui::Text("?? ");
-        
-                ImGui::SameLine();
-            }
-            ImGui::NewLine();
-        }
-    }
-    ImGui::EndChild();
+    ImGui::Checkbox("ESP", &g_Menu->bESP);
 
     ImGui::End();
 }
@@ -133,7 +99,10 @@ void Menu::HUD()
     const auto szWndw = ImGui::GetWindowSize();
     const auto center = szWndw * .5f;
     const auto top_center = ImVec2({ szWndw.x * .5f, szWndw.y * 0.0f });
-    GUI::DrawTextCentered(top_center, IM_COL32_WHITE, "https://github.com/NightFyre/DX11-ImGui-External-Base", 12.f);
+    GUI::DrawTextCentered(top_center, IM_COL32_WHITE, "https://github.com/NightFyre/DX11-ImGui-External-Base", szWndw.x * 0.007f);
+
+    if (g_Menu->bESP)
+        g_Menu->ESP();
 
     ImGui::End();
 }
@@ -240,4 +209,47 @@ void GUI::DrawTextCenteredf(ImVec2 pos, ImColor color, const char* pText, float 
     va_end(args);
 
     DrawTextCentered(pos, color, pText, fontSize);
+}
+
+// debug implementation meant for proof of concept purposes
+void ERMenu::ESP()
+{
+    ImVec2 WindowPos = g_dxWindow->GetCloneWindowPos();
+    ImVec2 WindowSize = g_dxWindow->GetCloneWindowSize();
+    ImVec2 AbsoluteCenter = { ((WindowSize.x / 2) + WindowPos.x), ((WindowSize.y / 2) + WindowPos.y) };
+    ImDrawList* pDraw = ImGui::GetWindowDrawList();
+
+    auto pLocalCharacter = ELDENRING::GetLocalPlayerIns(); // local character pointer
+    if (!pLocalCharacter)
+        return;
+
+    __int64 first, last;
+    int size;
+    if (ELDENRING::GetCharacterArray(first, last, size))
+    {
+        for (int i = 0; i < size; i++)
+        {
+            __int64 character = g_Memory.Read<__int64>(first + i * sizeof(__int64));
+            if (character == pLocalCharacter)
+                continue; // skip local player
+
+		    ELDENRING::structs::Vector3 position;
+		    ELDENRING::classes::CSCharData char_data;
+            if (!ELDENRING::GetCharacterInfo(character, char_data) 
+                || !ELDENRING::GetCharacterPosition(character, position)
+                || char_data.health.value <= 0)
+                continue;
+
+            ELDENRING::structs::Vector4 viewport;
+	        ELDENRING::structs::Matrix4x4 viewProj;
+	        if (!ELDENRING::GetViewProjectionMatrix(viewProj, viewport))
+                continue; // skip if view projection matrix is not available
+
+		    ELDENRING::structs::Vector2 screen;
+		    if (!ELDENRING::WorldToScreen(position, viewProj, viewport, screen))
+                continue; // skip if world to screen conversion fails
+
+            pDraw->AddLine(ImGui::GetWindowSize() * .5, ImVec2(screen.x, screen.y), IM_COL32_WHITE, 1.0f);
+        }
+    }
 }

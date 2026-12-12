@@ -1,6 +1,7 @@
 #pragma once
 #include "Memory.h"
 #include "DxWindow.h"
+#include "ER_Functions.h"
 
 class Menu
 {
@@ -30,7 +31,16 @@ public:
 private:
 	DxWindow::SOverlay elements;
 
-}; inline std::unique_ptr<Menu> g_Menu;
+};
+
+class ERMenu : public Menu
+{
+public:
+	bool bESP{ false };
+
+public:
+	void ESP();
+}; inline std::unique_ptr<ERMenu> g_Menu;
 
 
 #define IM_COL32_RED ImColor(1.0f, 0.0f, 0.0f, 1.0f)
